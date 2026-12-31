@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +61,9 @@ class HomeScreenTest {
         compose.onNodeWithTag("movement_amount").performScrollTo().performTextReplacement("3.25")
         compose.onNodeWithTag("save_movement").performScrollTo().performClick()
         waitForBalance(13020L)
+        compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag("day_summary"))
+        compose.onNodeWithText(compose.activity.getString(R.string.daily_net, formatted(675))).assertIsDisplayed()
+        compose.onNodeWithTag("current_balance").assertIsDisplayed()
         // Recreate the Activity, preserving the navigation and reading the saved balance.
         compose.activityRule.scenario.recreate()
         waitForBalance(13020L)

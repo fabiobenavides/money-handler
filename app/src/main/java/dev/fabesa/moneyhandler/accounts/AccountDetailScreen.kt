@@ -63,7 +63,7 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                 style = MaterialTheme.typography.bodySmall)
         }
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("movement_history"),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -93,18 +93,7 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                 if (ledger.days.isEmpty()) item { Text(stringResource(R.string.no_movements)) }
                 ledger.days.forEach { day ->
                     item(key = "day_${day.date}") {
-                        Card(Modifier.fillMaxWidth().testTag("day_summary")) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(formatDate(day.date, locale), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.daily_credits,
-                                    AccountValidation.format(day.creditMinor, account.currency, locale)))
-                                Text(stringResource(R.string.daily_debits,
-                                    AccountValidation.format(day.debitMinor, account.currency, locale)))
-                                Text(stringResource(R.string.daily_net,
-                                    AccountValidation.format(day.netMinor, account.currency, locale)),
-                                    style = MaterialTheme.typography.titleSmall)
-                            }
-                        }
+                        Text(formatDate(day.date, locale), style = MaterialTheme.typography.titleMedium)
                     }
                     items(day.movements, key = { "movement_${it.id}" }) { movement ->
                         Card(Modifier.fillMaxWidth().testTag("movement_card")) {
@@ -115,6 +104,14 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                                     style = MaterialTheme.typography.titleMedium)
                                 movement.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                             }
+                        }
+                    }
+                    item(key = "total_${day.date}") {
+                        Card(Modifier.fillMaxWidth().testTag("day_summary")) {
+                            Text(stringResource(R.string.daily_net,
+                                AccountValidation.format(day.netMinor, account.currency, locale)),
+                                modifier = Modifier.padding(14.dp),
+                                style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }

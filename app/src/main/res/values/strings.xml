@@ -32,9 +32,7 @@
     <string name="debit">Debit</string>
     <string name="history">Movement history</string>
     <string name="no_movements">No movements yet.</string>
-    <string name="daily_credits">Credits: %1$s</string>
-    <string name="daily_debits">Debits: %1$s</string>
-    <string name="daily_net">Daily net: %1$s</string>
+    <string name="daily_net">Day total: %1$s</string>
     <string name="movement_amount">Amount</string>
     <string name="movement_amount_error">Enter a positive amount with up to 2 decimal places.</string>
     <string name="movement_reason">Reason (optional)</string>

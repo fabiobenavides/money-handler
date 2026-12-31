@@ -6,16 +6,21 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import java.time.LocalDate
 
 /** App-private, offline storage. The schema is versioned; no destructive migrations. */
 class AccountStore(context: Context, private val databaseName: String = "money-handler.db") {
     private val appContext = context.applicationContext
 
     private class Db(context: Context, name: String) : SQLiteOpenHelper(
-        context, name, null, 1,
+        context, name, null, 2,
         // Never silently delete/recreate financial data if corruption is detected.
         DatabaseErrorHandler { _ -> }
     ) {
+        override fun onConfigure(db: SQLiteDatabase) {
+            db.setForeignKeyConstraintsEnabled(true)
+        }
+
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
@@ -28,10 +33,28 @@ class AccountStore(context: Context, private val databaseName: String = "money-h
                 )
                 """.trimIndent()
             )
+            createMovements(db)
+        }
+
+        private fun createMovements(db: SQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE movements (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+                    kind TEXT NOT NULL CHECK(kind IN ('CREDIT','DEBIT')),
+                    amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor) = 'integer' AND amount_minor > 0),
+                    movement_date TEXT NOT NULL,
+                    reason TEXT CHECK(reason IS NULL OR length(reason) <= 160)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX movements_account_date ON movements(account_id, movement_date DESC, id DESC)")
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            throw SQLiteException("An explicit database migration is required")
+            if (oldVersion == 1 && newVersion == 2) createMovements(db)
+            else throw SQLiteException("An explicit database migration is required")
         }
 
         override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -70,6 +93,61 @@ class AccountStore(context: Context, private val databaseName: String = "money-h
             val accounts = read(db)
             db.setTransactionSuccessful()
             accounts
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun readAccount(db: SQLiteDatabase, accountId: String): BankAccount =
+        db.query("accounts", arrayOf("id", "name", "bank", "currency", "opening_balance_minor"),
+            "id = ?", arrayOf(accountId), null, null, null).use { cursor ->
+            if (!cursor.moveToFirst()) throw SQLiteException("Account not found")
+            BankAccount(cursor.getString(0), cursor.getString(1), Bank.valueOf(cursor.getString(2)),
+                AccountCurrency.valueOf(cursor.getString(3)), cursor.getLong(4))
+        }
+
+    private fun readLedger(db: SQLiteDatabase, accountId: String): AccountLedger {
+        val account = readAccount(db, accountId)
+        val movements = db.query("movements", arrayOf("id", "account_id", "kind", "amount_minor", "movement_date", "reason"),
+            "account_id = ?", arrayOf(accountId), null, null, "movement_date DESC, id DESC").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(AccountMovement(cursor.getLong(0), cursor.getString(1), MovementKind.valueOf(cursor.getString(2)),
+                        cursor.getLong(3), LocalDate.parse(cursor.getString(4)),
+                        if (cursor.isNull(5)) null else cursor.getString(5)))
+                }
+            }
+        }
+        return AccountLedger(account, movements)
+    }
+
+    fun ledger(accountId: String): AccountLedger = Db(appContext, databaseName).use {
+        readLedger(it.readableDatabase, accountId)
+    }
+
+    // Insert and compute the refreshed ledger in one transaction. Opening balances remain immutable.
+    fun recordMovement(
+        accountId: String, kind: MovementKind, amountMinor: Long, date: LocalDate, reason: String?
+    ): AccountLedger = Db(appContext, databaseName).use { helper ->
+        require(amountMinor > 0)
+        require(MovementValidation.validReason(reason.orEmpty()))
+        require(MovementValidation.validDate(date, LocalDate.now()))
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            readAccount(db, accountId)
+            val values = ContentValues().apply {
+                put("account_id", accountId)
+                put("kind", kind.name)
+                put("amount_minor", amountMinor)
+                put("movement_date", date.toString())
+                val cleaned = MovementValidation.reason(reason.orEmpty())
+                if (cleaned == null) putNull("reason") else put("reason", cleaned)
+            }
+            db.insertOrThrow("movements", null, values)
+            val ledger = readLedger(db, accountId)
+            db.setTransactionSuccessful()
+            ledger
         } finally {
             db.endTransaction()
         }

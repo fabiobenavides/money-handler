@@ -1,6 +1,7 @@
 package dev.fabesa.moneyhandler.accounts
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -33,11 +34,14 @@ object AccountValidation {
         }
     }
 
-    fun format(minor: Long, currency: AccountCurrency, locale: Locale): String {
+    fun format(minor: Long, currency: AccountCurrency, locale: Locale): String =
+        format(BigInteger.valueOf(minor), currency, locale)
+
+    fun format(minor: BigInteger, currency: AccountCurrency, locale: Locale): String {
         val formatter = NumberFormat.getNumberInstance(locale).apply {
             minimumFractionDigits = 2
             maximumFractionDigits = 2
         }
-        return "${currency.name} ${formatter.format(BigDecimal.valueOf(minor, 2))}"
+        return "${currency.name} ${formatter.format(BigDecimal(minor, 2))}"
     }
 }

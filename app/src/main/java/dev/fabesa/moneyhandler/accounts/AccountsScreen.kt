@@ -67,7 +67,8 @@ fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues) {
             }
             if (model.accounts.isEmpty()) item { Text(stringResource(R.string.empty_accounts)) }
             items(model.accounts, key = { it.id }) { account ->
-                Card(modifier = Modifier.fillMaxWidth().testTag("account_card")) {
+                Card(onClick = { model.openAccount(account) }, enabled = !model.creating && !model.saving,
+                    modifier = Modifier.fillMaxWidth().testTag("account_card")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(account.name, style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.bank_popular))

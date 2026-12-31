@@ -1,5 +1,6 @@
 package dev.fabesa.moneyhandler
 
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -24,6 +25,32 @@ class HomeScreenTest {
 
     @Test fun showsHomeScreen() {
         compose.onNodeWithTag("home_title").assertIsDisplayed()
+    }
+
+    @Test fun languageDefaultsToSpanishAndPersistsEnglishOrSpanish() {
+        val prefs = compose.activity.getSharedPreferences(LANGUAGE_PREFERENCES, Context.MODE_PRIVATE)
+        val original = prefs.getString(LANGUAGE_KEY, null)
+        try {
+            prefs.edit().remove(LANGUAGE_KEY).commit()
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag("language_ES").assertIsSelected()
+            compose.onNodeWithText("Cuentas bancarias").assertIsDisplayed()
+            compose.onNodeWithTag("language_EN").performClick()
+            compose.waitUntil(timeoutMillis = 5000) {
+                compose.onAllNodesWithText("Bank accounts").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("language_EN").assertIsSelected()
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithText("Bank accounts").assertIsDisplayed()
+            compose.onNodeWithTag("language_ES").performClick()
+            compose.waitUntil(timeoutMillis = 5000) {
+                compose.onAllNodesWithText("Cuentas bancarias").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("language_ES").assertIsSelected()
+        } finally {
+            prefs.edit().apply { if (original == null) remove(LANGUAGE_KEY) else putString(LANGUAGE_KEY, original) }.commit()
+            compose.activityRule.scenario.recreate()
+        }
     }
 
     @Test fun createsAnAccountAndRecordsCreditsAndDebits() {

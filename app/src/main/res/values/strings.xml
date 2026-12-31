@@ -43,4 +43,6 @@
     <string name="movements_load_error">Could not load movements. Your data has not been deleted.</string>
     <string name="movement_save_error">Could not save the movement. Please try again.</string>
     <string name="save_movement">Save movement</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
 </resources>

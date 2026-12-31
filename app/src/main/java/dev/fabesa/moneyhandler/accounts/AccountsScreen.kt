@@ -32,10 +32,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.fabesa.moneyhandler.AppLanguage
 import dev.fabesa.moneyhandler.R
 
 @Composable
-fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues) {
+fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues, language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
@@ -45,6 +46,18 @@ fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues) {
         item {
             Text(stringResource(R.string.home_title), Modifier.testTag("home_title"),
                 style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppLanguage.entries.forEach { option ->
+                    FilterChip(
+                        selected = language == option,
+                        onClick = { onLanguageChange(option) },
+                        enabled = !model.saving,
+                        label = { Text(stringResource(if (option == AppLanguage.ES)
+                            R.string.language_spanish else R.string.language_english)) },
+                        modifier = Modifier.testTag("language_${option.name}")
+                    )
+                }
+            }
             Text(stringResource(R.string.accounts_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.accounts_privacy), style = MaterialTheme.typography.bodySmall)
         }

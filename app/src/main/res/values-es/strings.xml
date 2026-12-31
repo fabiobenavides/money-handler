@@ -43,4 +43,6 @@
     <string name="movements_load_error">No se pudieron cargar los movimientos. No se borraron tus datos.</string>
     <string name="movement_save_error">No se pudo guardar el movimiento. Intentá de nuevo.</string>
     <string name="save_movement">Guardar movimiento</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
 </resources>

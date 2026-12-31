@@ -1,0 +1,16 @@
+.gradle/
+.gradle-user-home/
+.idea/
+**/build/
+local.properties
+*.iml
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.apk
+*.aab
+keystore.properties
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.MoneyHandler" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#124F42</item>
+        <item name="android:colorAccent">#F5D382</item>
+    </style>
+</resources>

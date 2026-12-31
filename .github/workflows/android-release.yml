@@ -1,0 +1,122 @@
+name: Android release APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: money-handler-android-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Require main branch
+        run: test "$GITHUB_REF" = "refs/heads/main"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0
+      - name: Validate and assemble unsigned release
+        env:
+          MONEY_HANDLER_RELEASE_RUN_NUMBER: ${{ github.run_number }}
+        run: ./gradlew --no-daemon lintDebug testDebugUnitTest lintRelease assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: money-handler-unsigned-intermediate-do-not-install
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  sign:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The owner must create this environment and restrict it to main.
+    # Build/dependency scripts never run in this separate signing job.
+    environment: android-release
+    steps:
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install signing tools
+        run: sdkmanager "build-tools;36.0.0"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: money-handler-unsigned-intermediate-do-not-install
+          path: unsigned
+      - name: Sign and verify release APK
+        env:
+          MONEY_HANDLER_KEYSTORE_BASE64: ${{ secrets.MONEY_HANDLER_KEYSTORE_BASE64 }}
+          MONEY_HANDLER_KEYSTORE_PASSWORD: ${{ secrets.MONEY_HANDLER_KEYSTORE_PASSWORD }}
+          MONEY_HANDLER_CERT_SHA256: ${{ vars.MONEY_HANDLER_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MONEY_HANDLER_KEYSTORE_BASE64" || -z "$MONEY_HANDLER_KEYSTORE_PASSWORD" || -z "$MONEY_HANDLER_CERT_SHA256" ]]; then
+            echo "::error::Configure the android-release environment (keystore, password and certificate fingerprint); no debug APK fallback."
+            exit 1
+          fi
+          expected=$(printf '%s' "$MONEY_HANDLER_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::MONEY_HANDLER_CERT_SHA256 must be the owner key's SHA-256 certificate fingerprint."
+            exit 1
+          fi
+          umask 077
+          secret_dir=$(mktemp -d "$RUNNER_TEMP/money-handler-signing.XXXXXX")
+          trap 'rm -rf -- "$secret_dir"' EXIT
+          printf '%s' "$MONEY_HANDLER_KEYSTORE_BASE64" | base64 --decode > "$secret_dir/money-handler.p12"
+          unset MONEY_HANDLER_KEYSTORE_BASE64
+
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          unsigned="$PWD/unsigned/app-release-unsigned.apk"
+          test -f "$unsigned"
+          if "$tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
+            echo "::error::Build unexpectedly produced a signed APK."
+            exit 1
+          fi
+          # Align first: modifying APK contents after signing invalidates signatures.
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$secret_dir/aligned.apk"
+          mkdir -p signed
+          signed="$PWD/signed/money-handler-release-v1.0.$GITHUB_RUN_NUMBER.apk"
+          "$tools/apksigner" sign --ks "$secret_dir/money-handler.p12" --ks-type PKCS12 \
+            --ks-key-alias money-handler --ks-pass env:MONEY_HANDLER_KEYSTORE_PASSWORD \
+            --key-pass env:MONEY_HANDLER_KEYSTORE_PASSWORD --out "$signed" "$secret_dir/aligned.apk"
+          unset MONEY_HANDLER_KEYSTORE_PASSWORD
+
+          report=$("$tools/apksigner" verify --verbose --print-certs "$signed")
+          mapfile -t fingerprints < <(printf '%s\n' "$report" | sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: //p')
+          if [[ "${#fingerprints[@]}" != 1 || "${fingerprints[0],,}" != "$expected" ]]; then
+            echo "::error::APK certificate does not match the owner's configured SHA-256 fingerprint."
+            exit 1
+          fi
+          "$tools/zipalign" -c -P 16 4 "$signed"
+          badging=$("$tools/aapt" dump badging "$signed")
+          version_code=$((1000 + GITHUB_RUN_NUMBER))
+          package_prefix="package: name='dev.fabesa.moneyhandler' versionCode='$version_code' versionName='1.0.$GITHUB_RUN_NUMBER'"
+          if [[ "$badging" != "$package_prefix"* ]] || grep -q '^application-debuggable' <<< "$badging"; then
+            echo "::error::Generated APK has incorrect package/version or is debuggable."
+            exit 1
+          fi
+          echo "Verified release package dev.fabesa.moneyhandler, versionCode $version_code, owner certificate $expected."
+          sha256sum "$signed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: money-handler-android-release-v1.0.${{ github.run_number }}
+          path: signed/money-handler-release-v1.0.${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+

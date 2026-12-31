@@ -22,4 +22,27 @@
     <string name="save_account">Save account</string>
     <string name="saving">Saving…</string>
     <string name="cancel">Cancel</string>
+    <string name="back_accounts">Back to accounts</string>
+    <string name="current_balance">Current balance</string>
+    <string name="balance_unavailable">—</string>
+    <string name="opening_balance_with_value">Opening balance: %1$s</string>
+    <string name="add_credit">Add credit</string>
+    <string name="add_debit">Add debit</string>
+    <string name="credit">Credit</string>
+    <string name="debit">Debit</string>
+    <string name="history">Movement history</string>
+    <string name="no_movements">No movements yet.</string>
+    <string name="daily_credits">Credits: %1$s</string>
+    <string name="daily_debits">Debits: %1$s</string>
+    <string name="daily_net">Daily net: %1$s</string>
+    <string name="movement_amount">Amount</string>
+    <string name="movement_amount_error">Enter a positive amount with up to 2 decimal places.</string>
+    <string name="movement_reason">Reason (optional)</string>
+    <string name="movement_reason_error">Enter up to 160 characters.</string>
+    <string name="movement_date">Movement date</string>
+    <string name="movement_date_error">The date cannot be in the future.</string>
+    <string name="loading_movements">Loading movements…</string>
+    <string name="movements_load_error">Could not load movements. Your data has not been deleted.</string>
+    <string name="movement_save_error">Could not save the movement. Please try again.</string>
+    <string name="save_movement">Save movement</string>
 </resources>

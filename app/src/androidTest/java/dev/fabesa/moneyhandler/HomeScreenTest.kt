@@ -4,6 +4,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertTextEquals
+import dev.fabesa.moneyhandler.accounts.AccountCurrency
+import dev.fabesa.moneyhandler.accounts.AccountValidation
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,7 +24,7 @@ class HomeScreenTest {
         compose.onNodeWithTag("home_title").assertIsDisplayed()
     }
 
-    @Test fun createsAnAccountAndDisplaysOpeningBalance() {
+    @Test fun createsAnAccountAndRecordsCreditsAndDebits() {
         compose.waitUntil(timeoutMillis = 5000) {
             compose.onAllNodesWithTag("add_account").fetchSemanticsNodes().isNotEmpty()
         }
@@ -36,6 +40,27 @@ class HomeScreenTest {
         compose.waitUntil(timeoutMillis = 5000) {
             compose.onAllNodesWithTag("add_account").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText(name).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(name).performScrollTo().assertIsDisplayed().performClick()
+        val locale = compose.activity.resources.configuration.locales[0]
+        fun formatted(minor: Long) = AccountValidation.format(minor, AccountCurrency.USD, locale)
+        fun waitForBalance(minor: Long) {
+            compose.waitUntil(timeoutMillis = 5000) {
+                compose.onAllNodesWithText(formatted(minor)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("current_balance").assertTextEquals(formatted(minor))
+        }
+        waitForBalance(12345L)
+        compose.onNodeWithTag("add_credit").performScrollTo().performClick()
+        compose.onNodeWithTag("movement_amount").performScrollTo().performTextReplacement("10")
+        compose.onNodeWithTag("movement_reason").performScrollTo().performTextReplacement("Test deposit")
+        compose.onNodeWithTag("save_movement").performScrollTo().performClick()
+        waitForBalance(13345L)
+        compose.onNodeWithTag("add_debit").performScrollTo().performClick()
+        compose.onNodeWithTag("movement_amount").performScrollTo().performTextReplacement("3.25")
+        compose.onNodeWithTag("save_movement").performScrollTo().performClick()
+        waitForBalance(13020L)
+        // Recreate the Activity, preserving the navigation and reading the saved balance.
+        compose.activityRule.scenario.recreate()
+        waitForBalance(13020L)
     }
 }

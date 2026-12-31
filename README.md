@@ -4,7 +4,7 @@
 
 ## English
 
-Native Android personal-finance app. Create and list local bank accounts with a name, Banco Popular (default and only bank for now), CRC (default) or USD, and an opening balance. No transactions, bank connections, network permission, AI, or telemetry. Values are stored as exact integer minor units in versioned app-private SQLite. Enter a dot or comma for decimals, without thousands separators. Use trial data only until app-level encryption and backup are ready. Kotlin, Jetpack Compose and Material 3, with a single application module. English and Spanish follow device language; light/dark follows the system.
+Native Android personal-finance app. Create and list local bank accounts with a name, Banco Popular (default and only bank for now), CRC (default) or USD, and an opening balance. Open any account to record manual credits/debits with a positive amount, editable movement date (default today) and optional reason. Current balance is always shown above reverse-chronological movements grouped by day with credit, debit and net totals. No actual bank connections, transfers, network permission, AI, or telemetry. Values are stored as exact integer minor units in versioned app-private SQLite. Enter a dot or comma for decimals, without thousands separators. Use trial data only until app-level encryption and backup are ready. Kotlin, Jetpack Compose and Material 3, with a single application module. English and Spanish follow device language; light/dark follows the system.
 
 ### Run locally
 Install Android Studio, Android SDK 36 and JDK 21 (compile target Java 17). Open the repository root, sync Gradle, select a phone/emulator (Android 8.0/API 26 or newer), and run debug. On Windows:
@@ -18,11 +18,11 @@ Linux/macOS: replace `.\gradlew.bat` with `./gradlew`. Debug installs as `dev.fa
 Feature branches target develop, then a reviewed PR promotes develop to main. CI validates the Gradle wrapper, lint, unit tests, Android test compilation, debug and unsigned release; the emulator workflow executes the startup smoke test on demand. Security uses CodeQL Java/Kotlin manual build, Gitleaks, dependency graph and dependency review. Dependabot proposes Gradle and Actions updates. See [DevSecOps setup](docs/devsecops.md) and [release signing](docs/android-release-signing.md).
 
 ### Roadmap
-First feature: create/list bank accounts with exact currency amounts and native local persistence. Next: transactions, settings, explicit migration strategy and secure backup/restore.
+First feature: create/list bank accounts with exact currency amounts and native local persistence. Second feature: account movement history and exact derived balance, preserving accounts through SQLite v1→v2 migration. Next: settings and secure backup/restore.
 
 ## Español
 
-Aplicación nativa Android para finanzas personales. Creá y consultá cuentas locales con nombre, Banco Popular (predeterminado y único por ahora), CRC (predeterminada) o USD y saldo de apertura. Sin transacciones, conexiones bancarias, permiso de red, IA ni telemetría. Los montos se guardan como unidades menores enteras exactas en SQLite privada de la app, con esquema versionado. Usá punto o coma para los decimales, sin separadores de miles. Usá datos de prueba hasta contar con cifrado de aplicación y respaldo. Kotlin, Jetpack Compose y Material 3, en un solo módulo. Inglés/español y tema claro/oscuro según el dispositivo.
+Aplicación nativa Android para finanzas personales. Creá y consultá cuentas locales con nombre, Banco Popular (predeterminado y único por ahora), CRC (predeterminada) o USD y saldo de apertura. Entrá a una cuenta para registrar créditos y débitos manuales con monto positivo, fecha editable (hoy por defecto) y motivo opcional. El saldo actual se mantiene arriba del historial descendente, agrupado por día con totales de créditos, débitos y neto. Sin conexiones bancarias reales, transferencias, permiso de red, IA ni telemetría. Los montos se guardan como unidades menores enteras exactas en SQLite privada de la app, con esquema versionado. Usá punto o coma para los decimales, sin separadores de miles. Usá datos de prueba hasta contar con cifrado de aplicación y respaldo. Kotlin, Jetpack Compose y Material 3, en un solo módulo. Inglés/español y tema claro/oscuro según el dispositivo.
 
 ### Ejecutar localmente
 Instalá Android Studio, Android SDK 36 y JDK 21 (compilación Java 17). Abrí la raíz del repositorio, sincronizá Gradle y ejecutá debug en un dispositivo/emulador (Android 8.0/API 26 o superior). En Windows:
@@ -36,4 +36,4 @@ En Linux/macOS usá `./gradlew`. Debug se instala como `dev.fabesa.moneyhandler.
 Ramas por feature hacia develop; promoción a main mediante PR revisado. CI valida Gradle Wrapper, lint, tests unitarios, compilación de tests Android y APK debug/release sin firma. El workflow manual de emulador ejecuta la prueba de arranque. Seguridad: CodeQL Java/Kotlin con compilación manual, Gitleaks, grafo y revisión de dependencias. Dependabot actualiza Gradle y Actions. Ver [DevSecOps](docs/devsecops.md#español) y [firma](docs/android-release-signing.md#español).
 
 ### Roadmap
-Primer feature: crear y consultar cuentas con montos exactos y persistencia local nativa. Siguientes: transacciones, preferencias, estrategia de migraciones y respaldo/restauración segura.
+Primer feature: crear y consultar cuentas con montos exactos y persistencia local nativa. Segundo feature: historial de movimientos y saldo calculado exacto, conservando cuentas en migración de SQLite v1→v2. Siguientes: preferencias y respaldo/restauración segura.

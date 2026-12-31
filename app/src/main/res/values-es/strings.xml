@@ -1,6 +1,25 @@
 <resources>
     <string name="app_name">Money Handler</string>
     <string name="home_title">Money Handler</string>
-    <string name="home_subtitle">Base nativa Android lista.</string>
-    <string name="home_status">Todavía no se almacenan datos financieros.</string>
+    <string name="accounts_title">Cuentas bancarias</string>
+    <string name="accounts_privacy">Registros locales. No ingresés credenciales bancarias. Aún no hay respaldo ni cifrado de aplicación; usá datos de prueba.</string>
+    <string name="loading_accounts">Cargando cuentas…</string>
+    <string name="load_error">No se pudieron cargar tus cuentas. No se borraron tus datos.</string>
+    <string name="retry">Reintentar</string>
+    <string name="create_account">Crear cuenta</string>
+    <string name="empty_accounts">Todavía no hay cuentas.</string>
+    <string name="account_name">Nombre de la cuenta</string>
+    <string name="name_error">Ingresá un nombre de 1 a 80 caracteres.</string>
+    <string name="bank_label">Banco</string>
+    <string name="bank_popular">Banco Popular</string>
+    <string name="currency_label">Moneda</string>
+    <string name="currency_crc">CRC · Colones</string>
+    <string name="currency_usd">USD · Dólares</string>
+    <string name="opening_balance">Saldo de apertura</string>
+    <string name="balance_hint">Ingresá hasta 2 decimales, sin separadores de miles. Usá punto o coma.</string>
+    <string name="balance_error">Ingresá un monto válido, con hasta 2 decimales y sin separadores de miles.</string>
+    <string name="save_error">No se pudo guardar la cuenta. Intentá de nuevo.</string>
+    <string name="save_account">Guardar cuenta</string>
+    <string name="saving">Guardando…</string>
+    <string name="cancel">Cancelar</string>
 </resources>

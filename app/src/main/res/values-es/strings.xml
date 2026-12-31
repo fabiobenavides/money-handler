@@ -22,4 +22,25 @@
     <string name="save_account">Guardar cuenta</string>
     <string name="saving">Guardando…</string>
     <string name="cancel">Cancelar</string>
+    <string name="back_accounts">Volver a cuentas</string>
+    <string name="current_balance">Saldo actual</string>
+    <string name="balance_unavailable">—</string>
+    <string name="opening_balance_with_value">Saldo de apertura: %1$s</string>
+    <string name="add_credit">Nuevo crédito</string>
+    <string name="add_debit">Nuevo débito</string>
+    <string name="credit">Crédito</string>
+    <string name="debit">Débito</string>
+    <string name="history">Historial de movimientos</string>
+    <string name="no_movements">Todavía no hay movimientos.</string>
+    <string name="daily_net">Total del día: %1$s</string>
+    <string name="movement_amount">Monto</string>
+    <string name="movement_amount_error">Ingresá un monto positivo con hasta 2 decimales.</string>
+    <string name="movement_reason">Motivo (opcional)</string>
+    <string name="movement_reason_error">Ingresá hasta 160 caracteres.</string>
+    <string name="movement_date">Fecha del movimiento</string>
+    <string name="movement_date_error">La fecha no puede ser futura.</string>
+    <string name="loading_movements">Cargando movimientos…</string>
+    <string name="movements_load_error">No se pudieron cargar los movimientos. No se borraron tus datos.</string>
+    <string name="movement_save_error">No se pudo guardar el movimiento. Intentá de nuevo.</string>
+    <string name="save_movement">Guardar movimiento</string>
 </resources>

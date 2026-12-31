@@ -3,6 +3,7 @@ package dev.fabesa.moneyhandler
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModelProvider
 import dev.fabesa.moneyhandler.accounts.AccountsScreen
+import dev.fabesa.moneyhandler.accounts.AccountDetailScreen
 import dev.fabesa.moneyhandler.accounts.AccountsViewModel
 
 class MainActivity : ComponentActivity() {
@@ -35,7 +37,10 @@ fun MoneyHandlerApp(model: AccountsViewModel) {
     }
     MaterialTheme(colorScheme = colors) {
         Scaffold(modifier = Modifier.fillMaxSize()) { insets ->
-            AccountsScreen(model, insets)
+            if (model.selectedAccount != null) {
+                BackHandler { model.closeAccount() }
+                AccountDetailScreen(model, insets)
+            } else AccountsScreen(model, insets)
         }
     }
 }

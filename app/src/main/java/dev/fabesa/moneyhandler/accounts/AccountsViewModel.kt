@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.time.LocalDate
 
 class AccountsViewModel(application: Application) : AndroidViewModel(application) {
     private val store = AccountStore(application)
@@ -38,6 +39,30 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     var attempted by mutableStateOf(false)
         private set
 
+    var selectedAccount by mutableStateOf<BankAccount?>(null)
+        private set
+    var ledger by mutableStateOf<AccountLedger?>(null)
+        private set
+    var detailLoading by mutableStateOf(false)
+        private set
+    var detailError by mutableStateOf(false)
+        private set
+    var movementKind by mutableStateOf<MovementKind?>(null)
+        private set
+    var movementAmount by mutableStateOf("")
+        private set
+    var movementReason by mutableStateOf("")
+        private set
+    var movementDate by mutableStateOf(LocalDate.now())
+        private set
+    var movementAttempted by mutableStateOf(false)
+        private set
+    var movementSaving by mutableStateOf(false)
+        private set
+    var movementError by mutableStateOf(false)
+        private set
+    private var detailGeneration = 0
+
     init { refresh() }
 
     fun refresh() {
@@ -52,7 +77,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         }
     }
     fun start() {
-        if (loading || failedLoad || saving) return
+        if (loading || failedLoad || saving || selectedAccount != null) return
         name = ""
         balance = "0"
         currency = AccountCurrency.CRC
@@ -88,6 +113,99 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
             } catch (_: Exception) {
                 failedSave = true
             } finally { saving = false }
+        }
+    }
+
+    fun openAccount(account: BankAccount) {
+        if (creating || saving || loading || failedLoad || movementSaving) return
+        selectedAccount = account
+        ledger = null
+        movementKind = null
+        loadDetail()
+    }
+
+    fun closeAccount() {
+        if (movementSaving) return
+        if (movementKind != null) {
+            cancelMovement()
+            return
+        }
+        detailGeneration++
+        selectedAccount = null
+        ledger = null
+        detailLoading = false
+        detailError = false
+    }
+
+    fun loadDetail() {
+        val id = selectedAccount?.id ?: return
+        if (movementSaving) return
+        val generation = ++detailGeneration
+        detailLoading = true
+        detailError = false
+        viewModelScope.launch {
+            try {
+                val loaded = withContext(Dispatchers.IO) { store.ledger(id) }
+                if (generation == detailGeneration) ledger = loaded
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (generation == detailGeneration) detailError = true
+            } finally {
+                if (generation == detailGeneration) detailLoading = false
+            }
+        }
+    }
+
+    fun startMovement(kind: MovementKind) {
+        if (selectedAccount == null || ledger == null || detailLoading || detailError || movementSaving) return
+        movementKind = kind
+        movementAmount = ""
+        movementReason = ""
+        movementDate = LocalDate.now()
+        movementAttempted = false
+        movementError = false
+    }
+
+    fun cancelMovement() {
+        if (movementSaving) return
+        movementKind = null
+        movementAmount = ""
+        movementReason = ""
+        movementError = false
+    }
+
+    fun changeMovementAmount(value: String) { if (!movementSaving) movementAmount = value.take(32) }
+    fun changeMovementReason(value: String) { if (!movementSaving) movementReason = value.take(240) }
+    fun changeMovementDate(value: LocalDate) {
+        if (!movementSaving && MovementValidation.validDate(value, LocalDate.now())) movementDate = value
+    }
+
+    fun saveMovement() {
+        val account = selectedAccount ?: return
+        val kind = movementKind ?: return
+        if (movementSaving || detailLoading || detailError || ledger == null) return
+        movementAttempted = true
+        movementError = false
+        val amount = MovementValidation.amount(movementAmount) ?: return
+        if (!MovementValidation.validReason(movementReason) ||
+            !MovementValidation.validDate(movementDate, LocalDate.now())) return
+        val reason = MovementValidation.reason(movementReason)
+        val date = movementDate
+        movementSaving = true
+        viewModelScope.launch {
+            try {
+                ledger = withContext(Dispatchers.IO) { store.recordMovement(account.id, kind, amount, date, reason) }
+                movementKind = null
+                movementAmount = ""
+                movementReason = ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                movementError = true
+            } finally {
+                movementSaving = false
+            }
         }
     }
 }

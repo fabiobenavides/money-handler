@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Money Handler</string>
+    <string name="home_title">Money Handler</string>
+    <string name="accounts_title">Bank accounts</string>
+    <string name="accounts_privacy">Local records only. Do not enter bank credentials. Backup and app-level encryption are not available yet; use test data.</string>
+    <string name="loading_accounts">Loading accounts…</string>
+    <string name="load_error">Could not load your accounts. Your data has not been cleared.</string>
+    <string name="retry">Retry</string>
+    <string name="create_account">Create account</string>
+    <string name="empty_accounts">No accounts yet.</string>
+    <string name="account_name">Account name</string>
+    <string name="name_error">Enter a name from 1 to 80 characters.</string>
+    <string name="bank_label">Bank</string>
+    <string name="bank_popular">Banco Popular</string>
+    <string name="currency_label">Currency</string>
+    <string name="currency_crc">CRC · Colones</string>
+    <string name="currency_usd">USD · Dollars</string>
+    <string name="opening_balance">Opening balance</string>
+    <string name="balance_hint">Enter up to 2 decimal places, without grouping separators. Use a dot or comma.</string>
+    <string name="balance_error">Enter a valid amount with up to 2 decimal places, without grouping separators.</string>
+    <string name="save_error">Could not save the account. Please try again.</string>
+    <string name="save_account">Save account</string>
+    <string name="saving">Saving…</string>
+    <string name="cancel">Cancel</string>
+</resources>

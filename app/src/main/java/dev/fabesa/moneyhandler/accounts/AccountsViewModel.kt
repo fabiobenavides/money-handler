@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.time.LocalDate
+import java.time.YearMonth
+import java.math.BigDecimal
 
 class AccountsViewModel(application: Application) : AndroidViewModel(application) {
     private val store = AccountStore(application)
@@ -65,12 +67,26 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         private set
     var deletionError by mutableStateOf(false)
         private set
+    var budgetMonth by mutableStateOf<YearMonth?>(null)
+        private set
+    var budgetAmount by mutableStateOf("")
+        private set
+    var budgetAttempted by mutableStateOf(false)
+        private set
+    var budgetSaving by mutableStateOf(false)
+        private set
+    var budgetError by mutableStateOf(false)
+        private set
+    var budgetMonthChanged by mutableStateOf(false)
+        private set
+
+    private var lastSummaryDate: LocalDate? = null
     private var detailGeneration = 0
 
     private fun applyLedger(updated: AccountLedger) {
         ledger = updated
         accounts = accounts.map {
-            if (it.account.id == updated.account.id) AccountSummary(updated.account, updated.currentBalanceMinor)
+            if (it.account.id == updated.account.id) AccountSummary(updated.account, updated.currentBalanceMinor, updated.budgetProgress)
             else it
         }
     }
@@ -82,7 +98,11 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         loading = true
         failedLoad = false
         viewModelScope.launch {
-            try { accounts = withContext(Dispatchers.IO) { store.listSummaries() } }
+            try {
+                val date = LocalDate.now()
+                accounts = withContext(Dispatchers.IO) { store.listSummaries(date) }
+                lastSummaryDate = date
+            }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { failedLoad = true }
             finally { loading = false }
@@ -117,6 +137,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 accounts = withContext(Dispatchers.IO) { store.createWithSummaries(account) }
+                lastSummaryDate = LocalDate.now()
                 creating = false
                 name = ""
                 balance = "0"
@@ -137,7 +158,11 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun closeAccount() {
-        if (movementSaving) return
+        if (movementSaving || budgetSaving) return
+        if (budgetMonth != null) {
+            cancelBudget()
+            return
+        }
         if (pendingDeletion != null) {
             cancelDeletion()
             return
@@ -151,11 +176,23 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         ledger = null
         detailLoading = false
         detailError = false
+        refreshDate()
+    }
+
+    /** Refresh on resume and periodically in the foreground if the calendar date changed. */
+    fun refreshDate() {
+        val date = LocalDate.now()
+        if (selectedAccount == null) {
+            if (!loading && !saving && !creating && lastSummaryDate != date) refresh()
+        } else if (!detailLoading && !movementSaving && !budgetSaving &&
+            movementKind == null && pendingDeletion == null && budgetMonth == null && ledger?.asOf != date) {
+            loadDetail()
+        }
     }
 
     fun loadDetail() {
         val id = selectedAccount?.id ?: return
-        if (movementSaving) return
+        if (movementSaving || budgetSaving || budgetMonth != null) return
         val generation = ++detailGeneration
         detailLoading = true
         detailError = false
@@ -174,7 +211,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startMovement(kind: MovementKind) {
-        if (selectedAccount == null || ledger == null || detailLoading || detailError || movementSaving || pendingDeletion != null) return
+        if (selectedAccount == null || ledger == null || detailLoading || detailError || movementSaving || budgetSaving || budgetMonth != null || pendingDeletion != null) return
         movementKind = kind
         movementAmount = ""
         movementReason = ""
@@ -200,7 +237,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     fun saveMovement() {
         val account = selectedAccount ?: return
         val kind = movementKind ?: return
-        if (movementSaving || detailLoading || detailError || ledger == null) return
+        if (movementSaving || budgetSaving || budgetMonth != null || detailLoading || detailError || ledger == null) return
         movementAttempted = true
         movementError = false
         val amount = MovementValidation.amount(movementAmount) ?: return
@@ -226,7 +263,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun requestDeletion(movement: AccountMovement) {
-        if (movementSaving || detailLoading || detailError || movementKind != null ||
+        if (movementSaving || budgetSaving || budgetMonth != null || detailLoading || detailError || movementKind != null ||
             pendingDeletion != null || selectedAccount?.id != movement.accountId ||
             ledger?.movements?.any { it == movement } != true) return
         pendingDeletion = movement
@@ -243,7 +280,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     fun confirmDeletion() {
         val movement = pendingDeletion ?: return
         val account = selectedAccount ?: return
-        if (movementSaving || detailLoading || detailError || account.id != movement.accountId) return
+        if (movementSaving || budgetSaving || budgetMonth != null || detailLoading || detailError || account.id != movement.accountId) return
         movementSaving = true
         deletionError = false
         viewModelScope.launch {
@@ -258,6 +295,71 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
             } finally {
                 movementSaving = false
             }
+        }
+    }
+    fun startBudget() {
+        val loaded = ledger ?: return
+        if (selectedAccount?.id != loaded.account.id || detailLoading || detailError ||
+            movementSaving || movementKind != null || pendingDeletion != null || budgetSaving) return
+        val month = YearMonth.now()
+        if (YearMonth.from(loaded.asOf) != month) {
+            loadDetail()
+            return
+        }
+        budgetMonth = month
+        budgetAmount = loaded.monthlyBudget?.takeIf { it.month == month }?.let {
+            BigDecimal.valueOf(it.targetMinor, 2).stripTrailingZeros().toPlainString()
+        }.orEmpty()
+        budgetAttempted = false
+        budgetError = false
+        budgetMonthChanged = false
+    }
+
+    fun changeBudgetAmount(value: String) {
+        if (!budgetSaving && budgetMonth != null) budgetAmount = value.take(32)
+    }
+
+    fun cancelBudget() {
+        if (budgetSaving) return
+        budgetMonth = null
+        budgetAmount = ""
+        budgetAttempted = false
+        budgetError = false
+        budgetMonthChanged = false
+        refreshDate()
+    }
+
+    fun saveBudget() {
+        budgetAttempted = true
+        val amount = MovementValidation.amount(budgetAmount) ?: return
+        changeBudget(amount)
+    }
+
+    fun removeBudget() {
+        if (ledger?.monthlyBudget == null) return
+        changeBudget(null)
+    }
+
+    private fun changeBudget(amount: Long?) {
+        val account = selectedAccount ?: return
+        val month = budgetMonth ?: return
+        if (budgetSaving || movementSaving || movementKind != null || pendingDeletion != null ||
+            detailLoading || detailError || ledger == null) return
+        budgetError = false
+        budgetMonthChanged = YearMonth.now() != month
+        if (budgetMonthChanged) return
+        budgetSaving = true
+        viewModelScope.launch {
+            try {
+                applyLedger(withContext(Dispatchers.IO) { store.setMonthlyBudget(account.id, month, amount) })
+                budgetMonth = null
+                budgetAmount = ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                budgetMonthChanged = YearMonth.now() != month
+                budgetError = !budgetMonthChanged
+            } finally { budgetSaving = false }
         }
     }
 }

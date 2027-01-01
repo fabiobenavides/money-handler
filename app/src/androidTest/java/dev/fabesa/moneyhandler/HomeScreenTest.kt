@@ -9,12 +9,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertTextEquals
 import dev.fabesa.moneyhandler.accounts.AccountCurrency
 import dev.fabesa.moneyhandler.accounts.AccountValidation
+import dev.fabesa.moneyhandler.accounts.AccountStore
+import dev.fabesa.moneyhandler.accounts.MovementKind
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Rule
 import org.junit.Test
@@ -94,5 +97,30 @@ class HomeScreenTest {
         // Recreate the Activity, preserving the navigation and reading the saved balance.
         compose.activityRule.scenario.recreate()
         waitForBalance(13020L)
+        val store = AccountStore(compose.activity)
+        val accountId = store.list().first { it.name == name }.id
+        val debitId = store.ledger(accountId).movements.single { it.kind == MovementKind.DEBIT }.id
+        val deleteTag = "delete_movement_$debitId"
+        compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag(deleteTag))
+        compose.onNodeWithTag(deleteTag).performClick()
+        compose.onNodeWithTag("cancel_delete_movement").performClick()
+        waitForBalance(13020L)
+        compose.onNodeWithTag(deleteTag).performClick()
+        compose.onNodeWithTag("confirm_delete_movement").performClick()
+        waitForBalance(13345L)
+        compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag("day_summary"))
+        compose.onNodeWithText(compose.activity.getString(R.string.daily_net, formatted(1000))).assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(timeoutMillis = 5000) {
+            compose.onAllNodesWithTag("accounts_list").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("accounts_list").performScrollToNode(hasText(name))
+        compose.onNodeWithTag("account_balance_$accountId", useUnmergedTree = true).assertTextEquals(formatted(13345L))
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(timeoutMillis = 5000) {
+            compose.onAllNodesWithTag("add_account").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("accounts_list").performScrollToNode(hasText(name))
+        compose.onNodeWithTag("account_balance_$accountId", useUnmergedTree = true).assertTextEquals(formatted(13345L))
     }
 }

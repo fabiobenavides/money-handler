@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
+import java.math.BigInteger
 
 /** App-private, offline storage. The schema is versioned; no destructive migrations. */
 class AccountStore(context: Context, private val databaseName: String = "money-handler.db") {
@@ -76,8 +77,39 @@ class AccountStore(context: Context, private val databaseName: String = "money-h
 
     fun list(): List<BankAccount> = Db(appContext, databaseName).use { read(it.readableDatabase) }
 
-    // Insert and read the resulting list in a single transaction; never overwrite an existing account.
-    fun create(account: BankAccount): List<BankAccount> = Db(appContext, databaseName).use { helper ->
+    // Use exact BigInteger arithmetic rather than SQLite SUM (which can overflow).
+    // Read all account balances in the same database snapshot, without loading history text.
+    private fun readSummaries(db: SQLiteDatabase): List<AccountSummary> {
+        val accounts = read(db)
+        val totals = accounts.associate { it.id to BigInteger.valueOf(it.openingBalanceMinor) }.toMutableMap()
+        db.query("movements", arrayOf("account_id", "kind", "amount_minor"),
+            null, null, null, null, null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                val amount = signedAmount(MovementKind.valueOf(cursor.getString(1)), cursor.getLong(2))
+                totals[id] = totals.getValue(id).add(amount)
+            }
+        }
+        return accounts.map { AccountSummary(it, totals.getValue(it.id)) }
+    }
+
+    fun listSummaries(): List<AccountSummary> = Db(appContext, databaseName).use { helper ->
+        val db = helper.writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            val result = readSummaries(db)
+            db.setTransactionSuccessful()
+            result
+        } finally { db.endTransaction() }
+    }
+
+    // Keep the existing storage API for callers and tests; the UI receives a balance snapshot.
+    fun create(account: BankAccount): List<BankAccount> = createAndRead(account, ::read)
+    fun createWithSummaries(account: BankAccount): List<AccountSummary> =
+        createAndRead(account, ::readSummaries)
+
+    private fun <T> createAndRead(account: BankAccount, readResult: (SQLiteDatabase) -> T): T =
+        Db(appContext, databaseName).use { helper ->
         require(AccountValidation.name(account.name) == account.name)
         val db = helper.writableDatabase
         db.beginTransaction()
@@ -90,9 +122,9 @@ class AccountStore(context: Context, private val databaseName: String = "money-h
                 put("opening_balance_minor", account.openingBalanceMinor)
             }
             db.insertOrThrow("accounts", null, values)
-            val accounts = read(db)
+            val result = readResult(db)
             db.setTransactionSuccessful()
-            accounts
+            result
         } finally {
             db.endTransaction()
         }
@@ -152,4 +184,20 @@ class AccountStore(context: Context, private val databaseName: String = "money-h
             db.endTransaction()
         }
     }
+
+    // Scope the delete to the selected account, and use the same transaction for its new totals.
+    fun deleteMovement(accountId: String, movementId: Long): AccountLedger =
+        Db(appContext, databaseName).use { helper ->
+            val db = helper.writableDatabase
+            db.beginTransaction()
+            try {
+                readAccount(db, accountId)
+                val removed = db.delete("movements", "account_id = ? AND id = ?",
+                    arrayOf(accountId, movementId.toString()))
+                if (removed != 1) throw SQLiteException("Movement not found")
+                val updated = readLedger(db, accountId)
+                db.setTransactionSuccessful()
+                updated
+            } finally { db.endTransaction() }
+        }
 }

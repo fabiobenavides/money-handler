@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -103,6 +105,11 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                                 Text(AccountValidation.format(movement.signedMinor, account.currency, locale),
                                     style = MaterialTheme.typography.titleMedium)
                                 movement.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                                TextButton(
+                                    onClick = { model.requestDeletion(movement) },
+                                    enabled = !model.movementSaving && model.movementKind == null && model.pendingDeletion == null,
+                                    modifier = Modifier.testTag("delete_movement_${movement.id}")
+                                ) { Text(stringResource(R.string.delete_movement), color = MaterialTheme.colorScheme.error) }
                             }
                         }
                     }
@@ -117,6 +124,35 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                 }
             }
         }
+    }
+    model.pendingDeletion?.let { movement ->
+        AlertDialog(
+            onDismissRequest = model::cancelDeletion,
+            title = { Text(stringResource(R.string.delete_movement_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.delete_movement_message,
+                        AccountValidation.format(movement.signedMinor, account.currency, locale),
+                        formatDate(movement.date, locale)))
+                    movement.reason?.let { Text(it) }
+                    if (model.deletionError) Text(stringResource(R.string.delete_movement_error),
+                        color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = model::confirmDeletion, enabled = !model.movementSaving,
+                    modifier = Modifier.testTag("confirm_delete_movement")) {
+                    Text(stringResource(if (model.movementSaving) R.string.saving else R.string.delete_movement),
+                        color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = model::cancelDeletion, enabled = !model.movementSaving,
+                    modifier = Modifier.testTag("cancel_delete_movement")) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

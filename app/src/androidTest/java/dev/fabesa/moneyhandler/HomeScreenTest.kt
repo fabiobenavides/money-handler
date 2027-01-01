@@ -82,6 +82,17 @@ class HomeScreenTest {
             compose.onNodeWithTag("current_balance").assertTextEquals(formatted(minor))
         }
         waitForBalance(12345L)
+        compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag("edit_budget"))
+        compose.onNodeWithTag("edit_budget").performClick()
+        compose.onNodeWithTag("budget_amount").performTextReplacement("10")
+        compose.onNodeWithTag("save_budget").performClick()
+        compose.waitUntil(timeoutMillis = 5000) {
+            AccountStore(compose.activity).listSummaries().any { it.account.name == name && it.budgetProgress?.budget?.targetMinor == 1000L }
+        }
+        compose.waitUntil(timeoutMillis = 5000) {
+            compose.onAllNodesWithTag("save_budget").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag("add_credit"))
         compose.onNodeWithTag("add_credit").performScrollTo().performClick()
         compose.onNodeWithTag("movement_amount").performScrollTo().performTextReplacement("10")
         compose.onNodeWithTag("movement_reason").performScrollTo().performTextReplacement("Test deposit")
@@ -91,6 +102,10 @@ class HomeScreenTest {
         compose.onNodeWithTag("movement_amount").performScrollTo().performTextReplacement("3.25")
         compose.onNodeWithTag("save_movement").performScrollTo().performClick()
         waitForBalance(13020L)
+        val budgetAccountId = AccountStore(compose.activity).list().first { it.name == name }.id
+        val budgetPercentTag = "budget_percent_$budgetAccountId"
+        compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag(budgetPercentTag))
+        compose.onNodeWithTag(budgetPercentTag).assertTextEquals(compose.activity.getString(R.string.budget_status, "32%", compose.activity.getString(R.string.budget_orange)))
         compose.onNodeWithTag("movement_history").performScrollToNode(hasTestTag("day_summary"))
         compose.onNodeWithText(compose.activity.getString(R.string.daily_net, formatted(675))).assertIsDisplayed()
         compose.onNodeWithTag("current_balance").assertIsDisplayed()
@@ -116,6 +131,7 @@ class HomeScreenTest {
         }
         compose.onNodeWithTag("accounts_list").performScrollToNode(hasText(name))
         compose.onNodeWithTag("account_balance_$accountId", useUnmergedTree = true).assertTextEquals(formatted(13345L))
+        compose.onNodeWithTag(budgetPercentTag, useUnmergedTree = true).assertTextEquals(compose.activity.getString(R.string.budget_status, "0%", compose.activity.getString(R.string.budget_green)))
         compose.activityRule.scenario.recreate()
         compose.waitUntil(timeoutMillis = 5000) {
             compose.onAllNodesWithTag("add_account").fetchSemanticsNodes().isNotEmpty()

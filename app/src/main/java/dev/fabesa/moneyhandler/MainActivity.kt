@@ -29,6 +29,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModelProvider
@@ -37,6 +39,7 @@ import dev.fabesa.moneyhandler.accounts.AccountDetailScreen
 import dev.fabesa.moneyhandler.accounts.AccountsViewModel
 
 class MainActivity : ComponentActivity() {
+    private lateinit var model: AccountsViewModel
     override fun attachBaseContext(newBase: Context) {
         val language = readAppLanguage(newBase)
         val localizedConfiguration = Configuration().apply {
@@ -56,13 +59,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val model = ViewModelProvider(this)[AccountsViewModel::class.java]
+        model = ViewModelProvider(this)[AccountsViewModel::class.java]
         setContent { MoneyHandlerApp(model, readAppLanguage(this), ::changeLanguage) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::model.isInitialized) model.refreshDate()
     }
 }
 
 @Composable
 fun MoneyHandlerApp(model: AccountsViewModel, language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
+    LaunchedEffect(model) {
+        while (true) {
+            delay(60_000L)
+            model.refreshDate()
+        }
+    }
     val colors = if (isSystemInDarkTheme()) {
         darkColorScheme(primary = Color(0xFF9ED9C5))
     } else {
@@ -85,7 +99,7 @@ fun MoneyHandlerApp(model: AccountsViewModel, language: AppLanguage, onLanguageC
                     FilterChip(
                         selected = language == option,
                         onClick = { onLanguageChange(option) },
-                        enabled = !model.saving && !model.movementSaving && model.pendingDeletion == null,
+                        enabled = !model.saving && !model.movementSaving && !model.budgetSaving && model.budgetMonth == null && model.pendingDeletion == null,
                         label = { Text(option.name, style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.testTag("language_${option.name}").semantics { contentDescription = label }
                     )

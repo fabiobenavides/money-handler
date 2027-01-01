@@ -49,4 +49,21 @@
     <string name="delete_movement_title">Delete movement?</string>
     <string name="delete_movement_message">Delete the movement of %1$s dated %2$s? The balance and day total will be recalculated. This cannot be undone.</string>
     <string name="delete_movement_error">Could not delete the movement. Please try again.</string>
+    <string name="budget_none">No spending target this month</string>
+    <string name="budget_month">Monthly budget · %1$s</string>
+    <string name="budget_set">Set monthly budget</string>
+    <string name="budget_edit">Edit monthly budget</string>
+    <string name="budget_green">Within range</string>
+    <string name="budget_orange">Approaching limit</string>
+    <string name="budget_red">Budget alert</string>
+    <string name="budget_status">%1$s used · %2$s</string>
+    <string name="budget_spent_target">Spent %1$s of %2$s</string>
+    <string name="budget_remaining">Remaining: %1$s</string>
+    <string name="budget_excess">Over budget by %1$s</string>
+    <string name="budget_amount">Maximum spending (%1$s)</string>
+    <string name="budget_scope">This target renews each month for this account until edited or removed. Spending resets each month. Only debits count; opening balance and credits do not.</string>
+    <string name="budget_save">Save target</string>
+    <string name="budget_remove">Remove target (keep movements)</string>
+    <string name="budget_save_error">Could not save the target. Your previous target and movements are unchanged.</string>
+    <string name="budget_month_changed">The month has changed. Close this dialog and set a target for the new month.</string>
 </resources>

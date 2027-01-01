@@ -76,6 +76,7 @@ fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues) {
                             modifier = Modifier.testTag("account_balance_${account.id}"),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.headlineSmall)
+                        BudgetStatus(summary.budgetProgress, account.currency, locale, account.id)
                     }
                 }
             }

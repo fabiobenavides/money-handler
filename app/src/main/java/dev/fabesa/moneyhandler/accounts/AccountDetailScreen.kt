@@ -48,7 +48,7 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
         // The account and current balance stay visible while its movement history scrolls.
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(onClick = model::closeAccount, enabled = !model.movementSaving) {
+            OutlinedButton(onClick = model::closeAccount, enabled = !model.movementSaving && !model.budgetSaving) {
                 Text(stringResource(R.string.back_accounts))
             }
             Text(account.name, style = MaterialTheme.typography.titleLarge)
@@ -91,6 +91,7 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                         MovementForm(model, locale)
                     }
                 }
+                if (model.movementKind == null) item { BudgetCard(model, ledger, locale) }
                 item { Text(stringResource(R.string.history), style = MaterialTheme.typography.titleLarge) }
                 if (ledger.days.isEmpty()) item { Text(stringResource(R.string.no_movements)) }
                 ledger.days.forEach { day ->
@@ -107,7 +108,7 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
                                 movement.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                                 TextButton(
                                     onClick = { model.requestDeletion(movement) },
-                                    enabled = !model.movementSaving && model.movementKind == null && model.pendingDeletion == null,
+                                    enabled = !model.movementSaving && !model.budgetSaving && model.budgetMonth == null && model.movementKind == null && model.pendingDeletion == null,
                                     modifier = Modifier.testTag("delete_movement_${movement.id}")
                                 ) { Text(stringResource(R.string.delete_movement), color = MaterialTheme.colorScheme.error) }
                             }
@@ -125,6 +126,7 @@ fun AccountDetailScreen(model: AccountsViewModel, insets: PaddingValues) {
             }
         }
     }
+    BudgetDialog(model, account.currency, locale)
     model.pendingDeletion?.let { movement ->
         AlertDialog(
             onDismissRequest = model::cancelDeletion,

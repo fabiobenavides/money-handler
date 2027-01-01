@@ -16,7 +16,7 @@ import java.time.LocalDate
 class AccountsViewModel(application: Application) : AndroidViewModel(application) {
     private val store = AccountStore(application)
 
-    var accounts by mutableStateOf<List<BankAccount>>(emptyList())
+    var accounts by mutableStateOf<List<AccountSummary>>(emptyList())
         private set
     var loading by mutableStateOf(true)
         private set
@@ -61,16 +61,28 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         private set
     var movementError by mutableStateOf(false)
         private set
+    var pendingDeletion by mutableStateOf<AccountMovement?>(null)
+        private set
+    var deletionError by mutableStateOf(false)
+        private set
     private var detailGeneration = 0
+
+    private fun applyLedger(updated: AccountLedger) {
+        ledger = updated
+        accounts = accounts.map {
+            if (it.account.id == updated.account.id) AccountSummary(updated.account, updated.currentBalanceMinor)
+            else it
+        }
+    }
 
     init { refresh() }
 
     fun refresh() {
-        if (saving) return
+        if (saving || selectedAccount != null) return
         loading = true
         failedLoad = false
         viewModelScope.launch {
-            try { accounts = withContext(Dispatchers.IO) { store.list() } }
+            try { accounts = withContext(Dispatchers.IO) { store.listSummaries() } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { failedLoad = true }
             finally { loading = false }
@@ -104,7 +116,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         saving = true
         viewModelScope.launch {
             try {
-                accounts = withContext(Dispatchers.IO) { store.create(account) }
+                accounts = withContext(Dispatchers.IO) { store.createWithSummaries(account) }
                 creating = false
                 name = ""
                 balance = "0"
@@ -126,6 +138,10 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
 
     fun closeAccount() {
         if (movementSaving) return
+        if (pendingDeletion != null) {
+            cancelDeletion()
+            return
+        }
         if (movementKind != null) {
             cancelMovement()
             return
@@ -146,7 +162,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val loaded = withContext(Dispatchers.IO) { store.ledger(id) }
-                if (generation == detailGeneration) ledger = loaded
+                if (generation == detailGeneration) applyLedger(loaded)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -158,7 +174,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startMovement(kind: MovementKind) {
-        if (selectedAccount == null || ledger == null || detailLoading || detailError || movementSaving) return
+        if (selectedAccount == null || ledger == null || detailLoading || detailError || movementSaving || pendingDeletion != null) return
         movementKind = kind
         movementAmount = ""
         movementReason = ""
@@ -195,7 +211,7 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
         movementSaving = true
         viewModelScope.launch {
             try {
-                ledger = withContext(Dispatchers.IO) { store.recordMovement(account.id, kind, amount, date, reason) }
+                applyLedger(withContext(Dispatchers.IO) { store.recordMovement(account.id, kind, amount, date, reason) })
                 movementKind = null
                 movementAmount = ""
                 movementReason = ""
@@ -203,6 +219,42 @@ class AccountsViewModel(application: Application) : AndroidViewModel(application
                 throw e
             } catch (_: Exception) {
                 movementError = true
+            } finally {
+                movementSaving = false
+            }
+        }
+    }
+
+    fun requestDeletion(movement: AccountMovement) {
+        if (movementSaving || detailLoading || detailError || movementKind != null ||
+            pendingDeletion != null || selectedAccount?.id != movement.accountId ||
+            ledger?.movements?.any { it == movement } != true) return
+        pendingDeletion = movement
+        deletionError = false
+    }
+
+    fun cancelDeletion() {
+        if (!movementSaving) {
+            pendingDeletion = null
+            deletionError = false
+        }
+    }
+
+    fun confirmDeletion() {
+        val movement = pendingDeletion ?: return
+        val account = selectedAccount ?: return
+        if (movementSaving || detailLoading || detailError || account.id != movement.accountId) return
+        movementSaving = true
+        deletionError = false
+        viewModelScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) { store.deleteMovement(account.id, movement.id) }
+                applyLedger(updated)
+                pendingDeletion = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                deletionError = true
             } finally {
                 movementSaving = false
             }

@@ -32,32 +32,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import dev.fabesa.moneyhandler.AppLanguage
 import dev.fabesa.moneyhandler.R
 
 @Composable
-fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues, language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
+fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues) {
     val locale = LocalConfiguration.current.locales[0]
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
+        modifier = Modifier.fillMaxSize().padding(insets).imePadding().testTag("accounts_list"),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(stringResource(R.string.home_title), Modifier.testTag("home_title"),
-                style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppLanguage.entries.forEach { option ->
-                    FilterChip(
-                        selected = language == option,
-                        onClick = { onLanguageChange(option) },
-                        enabled = !model.saving,
-                        label = { Text(stringResource(if (option == AppLanguage.ES)
-                            R.string.language_spanish else R.string.language_english)) },
-                        modifier = Modifier.testTag("language_${option.name}")
-                    )
-                }
-            }
             Text(stringResource(R.string.accounts_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.accounts_privacy), style = MaterialTheme.typography.bodySmall)
         }
@@ -79,14 +64,17 @@ fun AccountsScreen(model: AccountsViewModel, insets: PaddingValues, language: Ap
                 }
             }
             if (model.accounts.isEmpty()) item { Text(stringResource(R.string.empty_accounts)) }
-            items(model.accounts, key = { it.id }) { account ->
+            items(model.accounts, key = { it.account.id }) { summary ->
+                val account = summary.account
                 Card(onClick = { model.openAccount(account) }, enabled = !model.creating && !model.saving,
                     modifier = Modifier.fillMaxWidth().testTag("account_card")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(account.name, style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.bank_popular))
-                        Text(stringResource(R.string.opening_balance))
-                        Text(AccountValidation.format(account.openingBalanceMinor, account.currency, locale),
+                        Text(stringResource(R.string.current_balance))
+                        Text(AccountValidation.format(summary.currentBalanceMinor, account.currency, locale),
+                            modifier = Modifier.testTag("account_balance_${account.id}"),
+                            color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.headlineSmall)
                     }
                 }

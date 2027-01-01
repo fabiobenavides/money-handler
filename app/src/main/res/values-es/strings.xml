@@ -45,4 +45,8 @@
     <string name="save_movement">Guardar movimiento</string>
     <string name="language_spanish">Español</string>
     <string name="language_english">English</string>
+    <string name="delete_movement">Eliminar</string>
+    <string name="delete_movement_title">¿Eliminar movimiento?</string>
+    <string name="delete_movement_message">¿Eliminar el movimiento de %1$s del %2$s? Se recalculará el saldo y el total del día. No se puede deshacer.</string>
+    <string name="delete_movement_error">No se pudo eliminar el movimiento. Intentá de nuevo.</string>
 </resources>

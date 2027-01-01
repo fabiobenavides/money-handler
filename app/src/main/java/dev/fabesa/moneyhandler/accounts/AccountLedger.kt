@@ -5,6 +5,11 @@ import java.time.LocalDate
 
 enum class MovementKind { CREDIT, DEBIT }
 
+internal fun signedAmount(kind: MovementKind, amountMinor: Long): BigInteger =
+    BigInteger.valueOf(amountMinor).let { if (kind == MovementKind.DEBIT) it.negate() else it }
+
+data class AccountSummary(val account: BankAccount, val currentBalanceMinor: BigInteger)
+
 data class AccountMovement(
     val id: Long,
     val accountId: String,
@@ -15,7 +20,7 @@ data class AccountMovement(
 ) {
     init { require(amountMinor > 0) }
     val signedMinor: BigInteger
-        get() = BigInteger.valueOf(amountMinor).let { if (kind == MovementKind.DEBIT) it.negate() else it }
+        get() = signedAmount(kind, amountMinor)
 }
 
 data class DayMovements(

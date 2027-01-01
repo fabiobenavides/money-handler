@@ -45,4 +45,8 @@
     <string name="save_movement">Save movement</string>
     <string name="language_spanish">Español</string>
     <string name="language_english">English</string>
+    <string name="delete_movement">Delete</string>
+    <string name="delete_movement_title">Delete movement?</string>
+    <string name="delete_movement_message">Delete the movement of %1$s dated %2$s? The balance and day total will be recalculated. This cannot be undone.</string>
+    <string name="delete_movement_error">Could not delete the movement. Please try again.</string>
 </resources>

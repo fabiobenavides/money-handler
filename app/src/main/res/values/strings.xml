@@ -61,7 +61,7 @@
     <string name="budget_remaining">Remaining: %1$s</string>
     <string name="budget_excess">Over budget by %1$s</string>
     <string name="budget_amount">Maximum spending (%1$s)</string>
-    <string name="budget_scope">This target applies only to this account until the final day of this month. Only debits count; opening balance and credits do not. Set a new target next month.</string>
+    <string name="budget_scope">This target renews each month for this account until edited or removed. Spending resets each month. Only debits count; opening balance and credits do not.</string>
     <string name="budget_save">Save target</string>
     <string name="budget_remove">Remove target (keep movements)</string>
     <string name="budget_save_error">Could not save the target. Your previous target and movements are unchanged.</string>

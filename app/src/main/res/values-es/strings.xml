@@ -61,7 +61,7 @@
     <string name="budget_remaining">Disponible: %1$s</string>
     <string name="budget_excess">Exceso: %1$s</string>
     <string name="budget_amount">Gasto máximo (%1$s)</string>
-    <string name="budget_scope">La meta aplica solo a esta cuenta hasta el último día del mes. Solo cuentan los débitos; no el saldo de apertura ni los créditos. Definí una nueva meta el próximo mes.</string>
+    <string name="budget_scope">La meta se renueva cada mes para esta cuenta hasta que la edites o quites. El gasto empieza de cero cada mes. Solo cuentan los débitos; no el saldo de apertura ni los créditos.</string>
     <string name="budget_save">Guardar meta</string>
     <string name="budget_remove">Quitar meta (conservar movimientos)</string>
     <string name="budget_save_error">No se pudo guardar la meta. Se conservan la meta anterior y los movimientos.</string>

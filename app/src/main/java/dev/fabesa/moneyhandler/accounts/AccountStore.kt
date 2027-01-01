@@ -65,7 +65,7 @@ class AccountStore(
                 CREATE TABLE monthly_budgets (
                     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
                     budget_month TEXT NOT NULL CHECK(length(budget_month) = 7),
-                    target_minor INTEGER NOT NULL CHECK(typeof(target_minor) = 'integer' AND target_minor > 0),
+                    target_minor INTEGER CHECK(target_minor IS NULL OR (typeof(target_minor) = 'integer' AND target_minor > 0)),
                     PRIMARY KEY(account_id, budget_month)
                 )
                 """.trimIndent()
@@ -99,11 +99,21 @@ class AccountStore(
 
     fun list(): List<BankAccount> = Db(appContext, databaseName).use { read(it.readableDatabase) }
 
-    // Use exact BigInteger arithmetic rather than SQLite SUM (which can overflow).
-    // Read all account balances in the same database snapshot, without loading history text.
+    // Each row is a change effective from its month. The latest change at or
+    // before the requested month applies, including a NULL (explicit removal).
+    // Renewal is derived from the calendar, so no background job or backfill is needed.
     private fun readBudgets(db: SQLiteDatabase, month: YearMonth): Map<String, MonthlyBudget> =
-        db.query("monthly_budgets", arrayOf("account_id", "target_minor"),
-            "budget_month = ?", arrayOf(month.toString()), null, null, null).use { cursor ->
+        db.rawQuery(
+            """
+            SELECT b.account_id, b.target_minor
+            FROM monthly_budgets b
+            WHERE b.budget_month = (
+                SELECT MAX(h.budget_month)
+                FROM monthly_budgets h
+                WHERE h.account_id = b.account_id AND h.budget_month <= ?
+            ) AND b.target_minor IS NOT NULL
+            """.trimIndent(), arrayOf(month.toString())
+        ).use { cursor ->
             buildMap {
                 while (cursor.moveToNext()) {
                     put(cursor.getString(0), MonthlyBudget(month, cursor.getLong(1)))
@@ -111,6 +121,8 @@ class AccountStore(
             }
         }
 
+    // Use exact BigInteger arithmetic rather than SQLite SUM (which can overflow).
+    // Read all account balances in the same database snapshot, without loading history text.
     private fun readSummaries(db: SQLiteDatabase, date: LocalDate = today()): List<AccountSummary> {
         val accounts = read(db)
         val budgets = readBudgets(db, YearMonth.from(date))
@@ -193,10 +205,7 @@ class AccountStore(
             }
         }
         val month = YearMonth.from(date)
-        val budget = db.query("monthly_budgets", arrayOf("target_minor"), "account_id = ? AND budget_month = ?",
-            arrayOf(accountId, month.toString()), null, null, null).use { cursor ->
-            if (cursor.moveToFirst()) MonthlyBudget(month, cursor.getLong(0)) else null
-        }
+        val budget = readBudgets(db, month)[accountId]
         return AccountLedger(account, movements, budget, date)
     }
 
@@ -210,7 +219,7 @@ class AccountStore(
         } finally { db.endTransaction() }
     }
 
-    /** Only the explicitly displayed current month can be edited. A new month has no implicit target. */
+    /** Changes apply to the displayed current month and carry forward until edited or removed. */
     fun setMonthlyBudget(accountId: String, month: YearMonth, targetMinor: Long?): AccountLedger =
         Db(appContext, databaseName).use { helper ->
             require(targetMinor == null || targetMinor > 0)
@@ -220,18 +229,13 @@ class AccountStore(
                 val date = today()
                 require(YearMonth.from(date) == month) { "Budget month is no longer current" }
                 readAccount(db, accountId)
-                if (targetMinor == null) {
-                    db.delete("monthly_budgets", "account_id = ? AND budget_month = ?",
-                        arrayOf(accountId, month.toString()))
-                } else {
-                    val values = ContentValues().apply {
-                        put("account_id", accountId)
-                        put("budget_month", month.toString())
-                        put("target_minor", targetMinor)
-                    }
-                    db.insertWithOnConflict("monthly_budgets", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-                        .also { if (it == -1L) throw SQLiteException("Budget not saved") }
+                val values = ContentValues().apply {
+                    put("account_id", accountId)
+                    put("budget_month", month.toString())
+                    if (targetMinor == null) putNull("target_minor") else put("target_minor", targetMinor)
                 }
+                db.insertWithOnConflict("monthly_budgets", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                    .also { if (it == -1L) throw SQLiteException("Budget not saved") }
                 val updated = readLedger(db, accountId, date)
                 db.setTransactionSuccessful()
                 updated

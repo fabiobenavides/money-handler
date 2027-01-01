@@ -39,15 +39,37 @@ class BudgetStoreTest {
             assertThrows(IllegalArgumentException::class.java) { reopened.setMonthlyBudget("a", month, 0) }
             assertEquals(6_000_000L, reopened.ledger("a").monthlyBudget?.targetMinor)
             date = date.plusDays(1)
-            assertNull(reopened.ledger("a").budgetProgress)
-            assertNull(reopened.listSummaries().first { it.account.id == "b" }.budgetProgress)
+            val febProgress = reopened.ledger("a").budgetProgress!!
+            assertEquals(YearMonth.from(date), febProgress.budget.month)
+            assertEquals(6_000_000L, febProgress.budget.targetMinor)
+            assertEquals(BigInteger.ZERO, febProgress.spentMinor)
+            assertEquals(BudgetLevel.GREEN, febProgress.level)
+            val bFeb = reopened.listSummaries().first { it.account.id == "b" }.budgetProgress!!
+            assertEquals(100L, bFeb.budget.targetMinor)
+            assertEquals(BigInteger.ZERO, bFeb.spentMinor)
             assertThrows(IllegalArgumentException::class.java) { reopened.setMonthlyBudget("a", month, 10) }
             val feb = YearMonth.from(date)
             assertEquals(BigInteger.ZERO, reopened.setMonthlyBudget("a", feb, 100).budgetProgress?.spentMinor)
             assertEquals(3, reopened.ledger("a").movements.size)
-            assertNull(reopened.setMonthlyBudget("a", feb, null).budgetProgress)
+            date = date.plusMonths(1)
+            assertEquals(100L, reopened.ledger("a").monthlyBudget?.targetMinor)
+            assertNull(reopened.setMonthlyBudget("a", YearMonth.from(date), null).budgetProgress)
             assertEquals(3, reopened.ledger("a").movements.size)
-            date = date.minusDays(1)
+            // Even after skipping unopened months, removal must not revive an older target.
+            date = LocalDate.of(2027, 4, 1)
+            assertNull(reopened.ledger("a").budgetProgress)
+            assertNull(reopened.listSummaries().first { it.account.id == "a" }.budgetProgress)
+            assertEquals(100L, reopened.ledger("b").monthlyBudget?.targetMinor)
+            val april = YearMonth.from(date)
+            reopened.setMonthlyBudget("a", april, 200)
+            reopened.recordMovement("a", MovementKind.DEBIT, 80, date, null)
+            assertEquals(BigInteger.valueOf(80), reopened.ledger("a").budgetProgress?.spentMinor)
+            date = LocalDate.of(2028, 1, 1)
+            val renewed = AccountStore(context, name) { date }.listSummaries().associateBy { it.account.id }
+            assertEquals(200L, renewed["a"]?.budgetProgress?.budget?.targetMinor)
+            assertEquals(BigInteger.ZERO, renewed["a"]?.budgetProgress?.spentMinor)
+            assertEquals(100L, renewed["b"]?.budgetProgress?.budget?.targetMinor)
+            date = LocalDate.of(2027, 1, 31)
             assertEquals(6_000_000L, reopened.ledger("a").monthlyBudget?.targetMinor)
             assertEquals(100L, reopened.ledger("b").monthlyBudget?.targetMinor)
         } finally { context.deleteDatabase(name) }

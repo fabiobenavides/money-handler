@@ -56,4 +56,51 @@ class LedgerStoreTest {
             assertEquals(3, reopened.ledger("a").movements.size)
         } finally { context.deleteDatabase(dbName) }
     }
+
+    @Test fun deletingMovementsRecalculatesBalancesAndCannotAffectAnotherAccount() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "ledger-delete-${UUID.randomUUID()}.db"
+        try {
+            val store = AccountStore(context, dbName)
+            val account = BankAccount("a", "CRC", Bank.BANCO_POPULAR, AccountCurrency.CRC, 10000)
+            val other = account.copy(id = "b", name = "USD", currency = AccountCurrency.USD, openingBalanceMinor = 2000)
+            store.createWithSummaries(account)
+            val summaries = store.createWithSummaries(other)
+            assertEquals(BigInteger("10000"), summaries.first { it.account.id == "a" }.currentBalanceMinor)
+            val today = LocalDate.now()
+            val credit = store.recordMovement("a", MovementKind.CREDIT, 2500, today, "Deposit").movements.single()
+            val debit = store.recordMovement("a", MovementKind.DEBIT, 1000, today, null).movements.first()
+            val otherCredit = store.recordMovement("b", MovementKind.CREDIT, 100, today, null).movements.single()
+            fun balances() = AccountStore(context, dbName).listSummaries().associate { it.account.id to it.currentBalanceMinor }
+            assertEquals(mapOf("a" to BigInteger("11500"), "b" to BigInteger("2100")), balances())
+            assertThrows(android.database.sqlite.SQLiteException::class.java) {
+                store.deleteMovement("a", otherCredit.id)
+            }
+            assertEquals(BigInteger("11500"), balances()["a"])
+            val withoutDebit = store.deleteMovement("a", debit.id)
+            assertEquals(BigInteger("12500"), withoutDebit.currentBalanceMinor)
+            assertEquals(BigInteger("2500"), withoutDebit.days.single().netMinor)
+            assertEquals(BigInteger("12500"), balances()["a"])
+            val withoutCredit = store.deleteMovement("a", credit.id)
+            assertEquals(BigInteger("10000"), withoutCredit.currentBalanceMinor)
+            assertTrue(withoutCredit.days.isEmpty())
+            assertEquals(mapOf("a" to BigInteger("10000"), "b" to BigInteger("2100")), balances())
+            assertThrows(android.database.sqlite.SQLiteException::class.java) {
+                store.deleteMovement("a", credit.id)
+            }
+            assertEquals(10000L, store.list().first { it.id == "a" }.openingBalanceMinor)
+        } finally { context.deleteDatabase(dbName) }
+    }
+
+    @Test fun summariesDoNotOverflowLong() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "ledger-large-${UUID.randomUUID()}.db"
+        try {
+            val store = AccountStore(context, dbName)
+            store.create(BankAccount("a", "Large", Bank.BANCO_POPULAR, AccountCurrency.CRC, Long.MAX_VALUE))
+            repeat(2) { store.recordMovement("a", MovementKind.CREDIT, Long.MAX_VALUE, LocalDate.now(), null) }
+            assertEquals(BigInteger.valueOf(Long.MAX_VALUE).multiply(BigInteger.valueOf(3)),
+                store.listSummaries().single().currentBalanceMinor)
+        } finally { context.deleteDatabase(dbName) }
+    }
 }
